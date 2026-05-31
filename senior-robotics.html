@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Robotics (Senior) | TheRobotics.AI</title>
+    
+    <!-- Robust Dependency Loading -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"></script>
+    <script src="https://unpkg.com/framer-motion@11.0.8/dist/framer-motion.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: oklch(99% 0.002 240);
+            --fg: oklch(15% 0.02 240);
+            --muted: oklch(55% 0.02 240);
+            --border: oklch(92% 0.01 240);
+            --accent: oklch(65% 0.22 210); /* Tech Cyan */
+            --accent-purple: oklch(65% 0.25 300); /* Purple */
+            --accent-rose: oklch(70% 0.15 10);
+            --font-display: 'Inter', system-ui, sans-serif;
+        }
+
+        * { cursor: crosshair; }
+
+        body {
+            background-color: var(--bg);
+            color: var(--fg);
+            font-family: var(--font-display);
+            margin: 0;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            font-size: 14px;
+        }
+
+        body.modal-open {
+            overflow: hidden;
+        }
+
+        .noise-overlay {
+            position: fixed; inset: 0; z-index: 1000; pointer-events: none; opacity: 0.03;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        .background-video-container {
+            position: fixed; inset: 0; z-index: -3; width: 100%; height: 100%; pointer-events: none; overflow: hidden;
+        }
+
+        #bg-video {
+            width: 100%; height: 100%; object-fit: cover; opacity: 0.75; filter: grayscale(0.2);
+            transition: filter 3s ease, opacity 3s ease;
+        }
+
+        .video-blur-active {
+            filter: grayscale(0.4) blur(60px) !important;
+            opacity: 0.05 !important;
+        }
+
+        .bg-grid {
+            position: fixed; inset: 0;
+            background-image: linear-gradient(to right, oklch(0% 0 0 / 0.03) 1px, transparent 1px),
+                              linear-gradient(to bottom, oklch(0% 0 0 / 0.03) 1px, transparent 1px);
+            background-size: 60px 60px; pointer-events: none; z-index: -2;
+            mask-image: radial-gradient(circle at center, black, transparent 95%);
+        }
+
+        .glow-blob {
+            position: fixed; width: 600px; height: 600px; border-radius: 50%;
+            filter: blur(120px); opacity: 0.12; pointer-events: none; z-index: -1;
+            transition: transform 1s cubic-bezier(0.2, 0, 0.2, 1);
+        }
+
+        .glass {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.35));
+            backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+            border: 1px solid oklch(100% 0 0 / 0.7); box-shadow: 0 4px 20px -1px rgba(0,0,0,0.015);
+        }
+
+        .section-container {
+            border: 1px solid oklch(0% 0 0 / 0.1);
+            border-radius: 32px;
+            @media (min-width: 768px) { border-radius: 48px; }
+            background: var(--section-bg, oklch(100% 0 0 / 0.95));
+            backdrop-filter: blur(48px);
+            -webkit-backdrop-filter: blur(48px);
+            box-shadow: 
+                0 40px 80px -15px rgba(0,0,0,0.1),
+                inset 0 0 0 1px oklch(100% 0 0 / 0.8);
+            transition: background 0.7s cubic-bezier(0.2, 0, 0.2, 1);
+        }
+
+        .section-cyan { 
+            --section-bg: linear-gradient(135deg, oklch(96% 0.04 210 / 0.98), oklch(99% 0.01 210 / 0.96)); 
+            border-color: oklch(65% 0.22 210 / 0.15);
+        }
+        .section-purple { 
+            --section-bg: linear-gradient(135deg, oklch(96% 0.04 300 / 0.98), oklch(99% 0.01 300 / 0.96));
+            border-color: oklch(65% 0.25 300 / 0.15);
+        }
+        .section-rose { 
+            --section-bg: linear-gradient(135deg, oklch(96% 0.04 10 / 0.98), oklch(99% 0.01 10 / 0.96));
+            border-color: oklch(70% 0.15 10 / 0.15);
+        }
+        .section-slate { --section-bg: oklch(98% 0.01 240 / 0.98); }
+        .section-footer { --section-bg: oklch(100% 0 0 / 0.98); }
+
+        .perspective-2000 { perspective: 2000px; }
+        .hero-title { letter-spacing: -0.06em; line-height: 0.85; font-weight: 900; }
+        .text-glow { text-shadow: 0 0 20px oklch(65% 0.22 210 / 0.2); }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { 
+            background: oklch(90% 0.01 240); 
+            border: 2px solid var(--bg);
+            border-radius: 10px; 
+        }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+
+        .map-container {
+            border-radius: 32px;
+            overflow: hidden;
+            border: 1px solid oklch(0% 0 0 / 0.05);
+            height: 350px;
+            width: 100%;
+            background: oklch(96% 0.01 240);
+        }
+
+        .footer-module {
+            background: oklch(100% 0 0 / 0.4);
+            border: 1px solid oklch(0% 0 0 / 0.05);
+            border-radius: 32px;
+            padding: 2rem;
+            transition: all 0.3s ease;
+        }
+        .footer-module:hover {
+            background: oklch(100% 0 0 / 0.8);
+            border-color: var(--accent);
+            box-shadow: 0 20px 40px -15px rgba(0,0,0,0.05);
+        }
+
+        @media (max-width: 768px) {
+            .hero-title { font-size: 14vw; }
+            .section-container { border-radius: 32px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="noise-overlay"></div>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        const { motion, AnimatePresence } = window.FramerMotion || window.Motion;
+
+        const Section = ({ children, className = "", id = "", variant = "slate" }) => (
+            <section id={id} className={`py-12 md:py-24 px-4 md:px-8 ${className}`}>
+                <div className={`max-w-6xl mx-auto section-container section-${variant} p-8 md:p-20 relative overflow-hidden`}>
+                    <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none font-mono text-[10px] tracking-widest uppercase">
+                        {id || 'CORE'}
+                    </div>
+                    {children}
+                </div>
+            </section>
+        );
+
+        const FlipCard = ({ title, content, icon: iconName, delay, frontColor, backColor, gradient }) => {
+            const [isFlipped, setIsFlipped] = useState(false);
+            const cardAccent = backColor || 'var(--accent)';
+            const cardGradient = gradient || `linear-gradient(135deg, ${frontColor || 'oklch(96% 0.01 210)'}, white)`;
+            
+            return (
+                <motion.div 
+                    initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.7, delay }}
+                    className="perspective-2000 w-full h-[320px] cursor-none"
+                    onMouseEnter={() => setIsFlipped(true)} onMouseLeave={() => setIsFlipped(false)}
+                >
+                    <motion.div animate={{ rotateY: isFlipped ? 180 : 0 }} transition={{ duration: 0.7, type: "spring", stiffness: 120, damping: 20 }} style={{ transformStyle: "preserve-3d" }} className="relative w-full h-full">
+                        <div 
+                            className="absolute inset-0 glass p-8 rounded-[48px] flex flex-col items-center justify-center text-center space-y-6 shadow-2xl border-white/80 overflow-hidden group backface-hidden"
+                            style={{ background: cardGradient }}
+                        >
+                            <motion.div animate={{ scale: [1, 1.2, 1], opacity: [0.1, 0.2, 0.1], rotate: [0, 90, 180, 270, 360] }} transition={{ duration: 15, repeat: Infinity, ease: "linear" }} className="absolute inset-[-50%] pointer-events-none" style={{ background: `radial-gradient(circle at center, ${cardAccent} 0%, transparent 60%)`, filter: 'blur(40px)' }} />
+                            <div className="w-16 h-16 rounded-[24px] flex items-center justify-center shadow-xl relative transition-all duration-500 group-hover:scale-110 bg-white/90" style={{ color: cardAccent }}>
+                                <i data-lucide={iconName} className="w-8 h-8"></i>
+                            </div>
+                            <h3 className="text-2xl font-[900] tracking-tighter leading-tight px-2 uppercase">{title}</h3>
+                        </div>
+                        <div style={{ transform: "rotateY(180deg)" }} className="absolute inset-0 glass p-10 rounded-[48px] flex flex-col items-center justify-center text-center bg-white/20 border-2 shadow-2xl overflow-hidden backface-hidden">
+                            <div className="absolute inset-0 opacity-[0.05] pointer-events-none bg-[linear-gradient(to_right,#000_1px,transparent_1px),linear-gradient(to_bottom,#000_1px,transparent_1px)] [background-size:20px_20px]" />
+                            <i data-lucide={iconName} className="w-10 h-10 mb-6 opacity-20" style={{ color: cardAccent }}></i>
+                            <p className="text-lg font-light text-muted leading-relaxed italic">"{content}"</p>
+                        </div>
+                    </motion.div>
+                </motion.div>
+            );
+        };
+
+        const Logo = () => (
+            <div className="flex items-center gap-3 group">
+                <div className="relative h-10 w-12 bg-white rounded-[12px] flex items-center justify-center border border-gray-100 shadow-md overflow-hidden p-1.5 group-hover:border-cyan-400/50 transition-colors">
+                    <img src="mpi7x5of-final-logo.png" className="w-full h-full object-contain mix-blend-multiply" alt="Logo" />
+                </div>
+                <div className="flex flex-col -space-y-1 text-left">
+                    <span className="font-[900] tracking-tighter text-xl">TheRobotics<span className="text-cyan-500">.AI</span></span>
+                    <span className="text-[8px] font-mono tracking-[0.4em] uppercase opacity-30 font-bold">A Mindspire Division</span>
+                </div>
+            </div>
+        );
+
+        const Nav = () => {
+            const [mobileOpen, setMobileOpen] = useState(false);
+            return (
+                <nav className="fixed top-0 left-0 right-0 z-[100] px-4 py-4 md:px-6 md:py-6">
+                    <div className="max-w-6xl mx-auto flex items-center justify-between glass rounded-[24px] px-6 py-4 md:px-8 border-white/60 shadow-2xl relative">
+                        <a href="index.html" className="hover:opacity-80 transition-opacity"><Logo /></a>
+                        <div className="hidden lg:flex items-center gap-10 font-mono text-[9px] tracking-[0.3em] uppercase font-black opacity-50">
+                            <a href="index.html" className="hover:text-cyan-600 transition-colors text-nowrap">Vision</a>
+                            <a href="senior-robotics.html" className="text-cyan-600 border-b border-cyan-400 pb-1">Robotics</a>
+                            <a href="junior-robotics.html" className="hover:text-cyan-600 transition-colors text-nowrap">Junior</a>
+                            <a href="summer-camp.html" className="hover:text-cyan-600 transition-colors text-nowrap">Summer Camp</a>
+                        </div>
+                        <div className="flex items-center gap-4">
+                            <a href="signup.html" className="hidden sm:block bg-cyan-600 text-white px-6 md:px-8 py-3 rounded-[14px] font-[900] text-xs tracking-widest shadow-lg hover:bg-cyan-500 transition-all">Enroll</a>
+                            <button onClick={() => setMobileOpen(!mobileOpen)} className="lg:hidden w-10 h-10 flex items-center justify-center glass rounded-xl">
+                                <i data-lucide={mobileOpen ? "x" : "menu"} className="w-5 h-5"></i>
+                            </button>
+                        </div>
+                        <AnimatePresence>
+                            {mobileOpen && (
+                                <motion.div 
+                                    initial={{ opacity: 0, y: -10, scale: 0.95 }} 
+                                    animate={{ opacity: 1, y: 0, scale: 1 }} 
+                                    exit={{ opacity: 0, y: -10, scale: 0.95 }} 
+                                    className="absolute top-full left-0 right-0 mt-4 glass rounded-[32px] p-8 flex flex-col gap-4 lg:hidden border-white/60 shadow-2xl overflow-hidden z-[200]"
+                                >
+                                    <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-grid" />
+                                    <a href="index.html" className="text-xl font-[900] tracking-tighter uppercase p-4 hover:bg-black/5 rounded-2xl transition-colors">Vision</a>
+                                    <a href="senior-robotics.html" className="text-xl font-[900] tracking-tighter uppercase p-4 hover:bg-black/5 rounded-2xl transition-colors text-cyan-600">Robotics</a>
+                                    <a href="junior-robotics.html" className="text-xl font-[900] tracking-tighter uppercase p-4 hover:bg-black/5 rounded-2xl transition-colors">Junior</a>
+                                    <a href="summer-camp.html" className="text-xl font-[900] tracking-tighter uppercase p-4 hover:bg-black/5 rounded-2xl transition-colors">Summer Camp</a>
+                                    <hr className="border-white/20 my-2" />
+                                    <a href="signup.html" className="bg-cyan-600 text-white text-center py-5 rounded-2xl font-[900] uppercase tracking-widest shadow-xl shadow-cyan-600/20">Enroll Now</a>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+                    </div>
+                </nav>
+            );
+        };
+
+        const VideoModal = ({ video, onClose }) => {
+            useEffect(() => {
+                document.body.classList.add('modal-open');
+                return () => document.body.classList.remove('modal-open');
+            }, []);
+
+            return (
+                <motion.div 
+                    initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                    className="fixed inset-0 z-[1000] flex items-center justify-center p-4 md:p-12 bg-black/90 backdrop-blur-xl"
+                    onClick={onClose}
+                >
+                    <motion.div 
+                        initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }}
+                        className="relative w-full max-w-6xl aspect-video glass rounded-[40px] md:rounded-[56px] overflow-hidden shadow-[0_0_100px_rgba(0,0,0,0.5)] border-white/10"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <video src={video.file} className="w-full h-full object-contain bg-black" controls autoPlay playsInline />
+                        <button 
+                            onClick={onClose}
+                            className="absolute top-6 right-6 w-12 h-12 rounded-full glass flex items-center justify-center text-fg hover:scale-110 transition-transform z-10"
+                        >
+                            <i data-lucide="x" className="w-6 h-6"></i>
+                        </button>
+                        <div className="absolute bottom-8 left-8 p-6 glass rounded-2xl border-white/10 hidden md:block">
+                            <h3 className="text-2xl font-black uppercase tracking-tighter">{video.label}</h3>
+                            <p className="font-mono text-[10px] tracking-[0.3em] opacity-40 uppercase font-black">{video.date}</p>
+                        </div>
+                    </motion.div>
+                </motion.div>
+            );
+        };
+
+        const App = () => {
+            const [videoEnded, setVideoEnded] = useState(false);
+            const [activeVideo, setActiveVideo] = useState(null);
+            
+            useEffect(() => { 
+                if (window.lucide) window.lucide.createIcons(); 
+            }, [activeVideo]);
+
+            return (
+                <div className="relative min-h-screen text-left">
+                    <div className="background-video-container">
+                        <video id="bg-video" autoPlay muted playsInline onEnded={() => setVideoEnded(true)} className={videoEnded ? 'video-blur-active' : ''} style={{ opacity: 0.75 }}>
+                            <source src="mpi78rjg-car-final-motion.mp4" type="video/mp4" />
+                        </video>
+                    </div>
+                    <div className="glow-blob top-[-10%] left-[-10%] bg-[var(--accent)]" /><div className="glow-blob bottom-[-10%] right-[-10%] bg-[var(--accent-rose)]" />
+                    <div className="bg-grid" /><Nav />
+                    
+                    <AnimatePresence>
+                        {activeVideo && <VideoModal video={activeVideo} onClose={() => setActiveVideo(null)} />}
+                    </AnimatePresence>
+
+                    {/* Hero Section */}
+                    <section id="hero" className="relative pt-48 md:pt-64 pb-24 md:pb-32 px-4 md:px-8 z-10">
+                        <div className="max-w-6xl mx-auto text-center lg:text-left">
+                            <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="h-[4px] w-20 bg-cyan-500 rounded-full mb-10 mx-auto lg:mx-0" />
+                            <motion.h1 initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 1.2 }} className="hero-title text-6xl lg:text-[100px] mb-8 md:mb-12 max-w-7xl uppercase text-glow">Robotics <br /><span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600">Advanced</span></motion.h1>
+                            <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 1 }} className="text-lg md:text-2xl text-muted/90 mb-12 md:mb-16 leading-relaxed max-w-3xl font-light mx-auto lg:mx-0"><strong className="font-black text-fg">Ages 09 - 16.</strong> From AI-driven autonomous systems to complex IoT meshes. Professional engineering workflows tailored for students.</motion.p>
+                            <div className="flex flex-wrap justify-center lg:justify-start gap-4 md:gap-8">
+                                <a href="signup.html" className="bg-fg text-bg px-8 md:px-12 py-4 md:py-5 rounded-[18px] font-[900] text-base md:text-lg shadow-2xl hover:bg-cyan-600 hover:text-white transition-all flex items-center gap-4 group text-nowrap">Enroll Advanced <i data-lucide="arrow-right" className="w-5 h-5 md:w-6 md:h-6 group-hover:translate-x-3 transition-transform" /></a>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* Core Systems Section */}
+                    <section id="philosophy" className="py-12 md:py-24 px-4 md:px-8 z-10">
+                        <div className="max-w-6xl mx-auto mb-16 md:mb-24">
+                            <div className="flex flex-col lg:flex-row justify-between items-center lg:items-end gap-8 md:gap-12">
+                                <h2 className="text-4xl md:text-7xl font-[900] tracking-tighter leading-none text-glow uppercase text-center lg:text-left">
+                                    <span className="text-transparent bg-clip-text bg-gradient-to-br from-cyan-600 via-blue-700 to-purple-800">Core</span> <br/>
+                                    <span className="text-cyan-600">Systems</span>
+                                </h2>
+                                <p className="text-lg md:text-xl text-muted font-light max-w-sm text-center lg:text-right font-bold italic">Deep immersion into professional robotics infrastructure.</p>
+                            </div>
+                        </div>
+                        <div className="max-w-6xl mx-auto section-container section-cyan p-8 md:p-20 relative overflow-hidden">
+                            <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none font-mono text-[10px] tracking-widest uppercase">
+                                ADVANCED CURRICULUM
+                            </div>
+                            
+                            {/* Dual Visual Gallery */}
+                            <div className="grid md:grid-cols-2 gap-8 mb-12 md:mb-16">
+                                <motion.div 
+                                    initial={{ opacity: 0, y: 20 }}
+                                    whileInView={{ opacity: 1, y: 0 }}
+                                    viewport={{ once: true }}
+                                    className="w-full h-[250px] md:h-[400px] rounded-[32px] md:rounded-[40px] overflow-hidden border border-white/40 shadow-2xl relative group"
+                                >
+                                    <img 
+                                        src="mptyqnuj-image.png" 
+                                        className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105" 
+                                        alt="Otto Robot System" 
+                                    />
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent pointer-events-none" />
+                                </motion.div>
+                                <motion.div 
+                                    initial={{ opacity: 0, y: 20 }}
+                                    whileInView={{ opacity: 1, y: 0 }}
+                                    viewport={{ once: true }}
+                                    transition={{ delay: 0.2 }}
+                                    className="w-full h-[250px] md:h-[400px] rounded-[32px] md:rounded-[40px] overflow-hidden border border-white/40 shadow-2xl relative group"
+                                >
+                                    <img 
+                                        src="mptyux0j-image.png" 
+                                        className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105" 
+                                        alt="Advanced Hardware Setup" 
+                                    />
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent pointer-events-none" />
+                                </motion.div>
+                            </div>
+
+                            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+                                {[
+                                    { t: "AI Vision", d: "Implementing real-time object detection and neural network-based decision making.", i: "eye", c: "oklch(96% 0.02 210)", g: "linear-gradient(135deg, oklch(92% 0.08 210), white)" },
+                                    { t: "IoT Mesh", d: "Coordinating multi-device communications through professional MQTT and WiFi protocols.", i: "network", c: "oklch(96% 0.02 210)", g: "linear-gradient(135deg, oklch(92% 0.08 210), white)" },
+                                    { t: "Hardware Logic", d: "Designing custom PCB layouts and complex mechanical structural engineering.", i: "cpu", c: "oklch(96% 0.02 210)", g: "linear-gradient(135deg, oklch(92% 0.08 210), white)" }
+                                ].map((item, i) => <FlipCard key={i} title={item.t} content={item.d} icon={item.i} frontColor={item.c} backColor={item.c.replace('96%', '65%')} gradient={item.g} delay={i * 0.1} />)}
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* Advanced Tracks */}
+                    <Section id="tracks" variant="rose" className="z-10">
+                        <div className="mb-20 md:mb-40 text-center lg:text-left">
+                            <h2 className="text-4xl md:text-[90px] font-[900] tracking-tighter mb-6 md:mb-8 uppercase text-glow leading-none">Advanced Tracks</h2>
+                            <p className="text-lg md:text-xl text-muted/70 max-w-2xl font-light leading-snug uppercase mx-auto lg:mx-0">Select a specialized engineering vertical.</p>
+                        </div>
+                        <div className="grid md:grid-cols-2 lg:grid-cols-2 gap-6 md:gap-8">
+                            {[
+                                { t: "Autonomous Vehicles", d: "Self-driving car logic including pathfinding and obstacle avoidance.", i: "navigation", c: "oklch(96% 0.02 10)", g: "linear-gradient(135deg, oklch(92% 0.08 10), white)" },
+                                { t: "Smart Structures", d: "Adaptive architecture and IoT-enabled responsive environments.", i: "building-2", c: "oklch(96% 0.02 10)", g: "linear-gradient(135deg, oklch(92% 0.08 10), white)" },
+                                { t: "Kinematic Sync", d: "Multi-axis robotic arm control and precision movement orchestration.", i: "maximize", c: "oklch(96% 0.02 10)", g: "linear-gradient(135deg, oklch(92% 0.08 10), white)" },
+                                { t: "Cloud Analytics", d: "Streaming sensor data to visual dashboards for live monitoring.", i: "line-chart", c: "oklch(96% 0.02 10)", g: "linear-gradient(135deg, oklch(92% 0.08 10), white)" }
+                            ].map((item, i) => <FlipCard key={i} title={item.t} content={item.d} icon={item.i} frontColor={item.c} backColor={item.c.replace('96%', '65%')} gradient={item.g} delay={i * 0.08} />)}
+                        </div>
+                    </Section>
+
+                    {/* Student Showcases Section */}
+                    <Section id="showcase" variant="purple" className="z-10">
+                        <div className="mb-20 md:mb-40 text-center lg:text-left">
+                            <h2 className="text-4xl md:text-[90px] font-[900] tracking-tighter mb-6 md:mb-8 uppercase text-glow leading-none">Student <br/><span className="text-purple-600">Showcases</span></h2>
+                            <p className="text-lg md:text-xl text-muted/70 max-w-2xl font-light leading-snug uppercase mx-auto lg:mx-0">Real results from the next generation of engineers.</p>
+                        </div>
+                        <div className="grid lg:grid-cols-2 gap-8 md:gap-12">
+                            {[
+                                { file: "mptzz48s-Avantika-Project-May-2026.mp4", label: "Avantika's Project", date: "May 2026" },
+                                { file: "mptzzifw-Reya-Project-April-2026-_1_.mp4", label: "Reya's Project", date: "April 2026" }
+                            ].map((video, i) => (
+                                <motion.div 
+                                    key={i}
+                                    initial={{ opacity: 0, y: 30 }}
+                                    whileInView={{ opacity: 1, y: 0 }}
+                                    viewport={{ once: true }}
+                                    transition={{ delay: i * 0.2 }}
+                                    className="glass p-4 rounded-[48px] border-white/80 shadow-2xl overflow-hidden group cursor-pointer"
+                                    onClick={() => setActiveVideo(video)}
+                                >
+                                    <div className="relative aspect-video rounded-[36px] overflow-hidden bg-black/5 mb-6">
+                                        <video 
+                                            src={video.file} 
+                                            className="w-full h-full object-cover pointer-events-none"
+                                            muted
+                                            playsInline
+                                        />
+                                        <div className="absolute inset-0 bg-black/20 group-hover:bg-black/0 transition-colors flex items-center justify-center">
+                                            <div className="w-20 h-20 rounded-full glass border-white/20 flex items-center justify-center text-white scale-90 group-hover:scale-100 transition-transform">
+                                                <i data-lucide="play" className="w-8 h-8 fill-current translate-x-1"></i>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="px-6 pb-4 flex justify-between items-end">
+                                        <div>
+                                            <h3 className="text-2xl font-black uppercase tracking-tighter">{video.label}</h3>
+                                            <p className="font-mono text-[10px] tracking-[0.3em] opacity-40 uppercase font-black">{video.date}</p>
+                                        </div>
+                                        <div className="w-12 h-12 rounded-2xl bg-purple-100 flex items-center justify-center text-purple-600">
+                                            <i data-lucide="maximize-2" className="w-5 h-5"></i>
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            ))}
+                        </div>
+                    </Section>
+
+                    {/* Footer Section */}
+                    <Section id="contact" variant="footer" className="z-10">
+                        <div className="flex flex-col gap-12">
+                            <div className="grid lg:grid-cols-12 gap-10">
+                                <div className="lg:col-span-4 space-y-8">
+                                    <Logo />
+                                    <p className="text-xl font-light text-muted leading-relaxed">Engineering excellence for the next generation. Empowering young minds through tactile, hands-on robotics and AI education.</p>
+                                    <div className="flex gap-8 text-[10px] font-mono tracking-[0.5em] uppercase opacity-40 font-black">
+                                        <a href="#" className="hover:text-cyan-600 transition-colors">Instagram</a>
+                                        <a href="#" className="hover:text-cyan-600 transition-colors">LinkedIn</a>
+                                    </div>
+                                </div>
+                                <div className="lg:col-span-4 footer-module space-y-6">
+                                    <div className="flex items-center gap-3 text-cyan-600 uppercase font-mono text-[10px] tracking-widest font-black">
+                                        <i data-lucide="map-pin" className="w-4 h-4"></i> Location
+                                    </div>
+                                    <p className="text-lg font-[900] tracking-tighter leading-tight">Unit 11, Chiltern Business Center, <br/> Amersham - HP66AA</p>
+                                    <div className="map-container">
+                                        <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2472.9365518428464!2d-0.6127163!3d51.6811342!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x487667a4e8d35e1d%3A0x6b8f3e3e3e3e3e3e!2sUnit%2011%2C%20Chiltern%20Business%20Centre%2C%20Amersham%20HP6%206AA!5e0!3m2!1sen!2suk!4v1717084800000!5m2!1sen!2suk" width="100%" height="100%" style={{ border: 0 }} allowFullScreen="" loading="lazy"></iframe>
+                                    </div>
+                                </div>
+                                <div className="lg:col-span-4 space-y-8">
+                                    <div className="footer-module space-y-6">
+                                        <div className="flex items-center gap-3 text-cyan-600 uppercase font-mono text-[10px] tracking-widest font-black">
+                                            <i data-lucide="clock" className="w-4 h-4"></i> Hours
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-6">
+                                            <div>
+                                                <div className="text-[10px] font-mono uppercase opacity-40 font-black mb-1">Mon - Fri</div>
+                                                <div className="text-lg font-bold">5pm - 8pm</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-[10px] font-mono uppercase opacity-40 font-black mb-1">Sat - Sun</div>
+                                                <div className="text-lg font-bold">10am - 6pm</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="footer-module space-y-6">
+                                        <div className="flex items-center gap-3 text-cyan-600 uppercase font-mono text-[10px] tracking-widest font-black">
+                                            <i data-lucide="phone" className="w-4 h-4"></i> Contacts
+                                        </div>
+                                        <div className="space-y-2">
+                                            <a href="tel:07777697911" className="block text-2xl font-[900] tracking-tighter hover:text-cyan-600 transition-colors">07777697911</a>
+                                            <a href="mailto:contact@therobotics.ai" className="block text-lg font-light text-muted hover:text-cyan-600 transition-colors">contact@therobotics.ai</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="pt-12 border-t border-gray-100 flex flex-col md:flex-row justify-between items-center gap-8">
+                                <div className="text-[9px] font-mono tracking-[0.3em] opacity-30 uppercase font-bold text-center">© 2026 TheRobotics.AI • A Mindspire Division</div>
+                                <div className="flex flex-wrap justify-center gap-8 text-[9px] font-mono tracking-[0.3em] uppercase opacity-40 font-black">
+                                    <a href="index.html" className="hover:text-cyan-600 transition-colors">Vision</a>
+                                    <a href="senior-robotics.html" className="hover:text-cyan-600 transition-colors text-nowrap">Robotics</a>
+                                    <a href="junior-robotics.html" className="hover:text-cyan-600 transition-colors text-nowrap">Junior</a>
+                                    <a href="summer-camp.html" className="hover:text-cyan-600 transition-colors text-nowrap">Summer Camp</a>
+                                    <a href="signup.html" className="hover:text-cyan-600 transition-colors">Enroll</a>
+                                </div>
+                            </div>
+                        </div>
+                    </Section>
+                </div>
+            );
+        };
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
